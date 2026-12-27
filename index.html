@@ -76,7 +76,33 @@ body:not(.walking) #tools,#tools:not(.flying) #higher,#tools:not(.flying) #lower
 #soundMixer input{width:114px;accent-color:#18544b;cursor:pointer;touch-action:pan-y}
 #soundMixer output{margin-left:auto;font-variant-numeric:tabular-nums}
 @media(max-width:700px){aside button{padding:8px 6px;font-size:12px}}
+
+/* ===== 手机横屏引导（2026-12-27 添加） ===== */
+#rotateGate{display:none;position:fixed;inset:0;z-index:99999;background:radial-gradient(120% 100% at 50% 18%,#1f6b5d 0%,#0f3f38 55%,#082723 100%);color:#fffef5;text-align:center;align-items:center;justify-content:center;padding:28px}
+@media(pointer:coarse) and (orientation:portrait){#rotateGate:not([hidden]){display:flex}}
+#rotateGate[hidden]{display:none!important}
+#rotateGate .rotateCard{max-width:320px;display:flex;flex-direction:column;align-items:center}
+.rotatePhone{width:58px;height:96px;border:4px solid #fff;border-radius:13px;position:relative;margin-bottom:26px;box-shadow:0 0 0 6px #ffffff1a,0 14px 30px #0003;animation:rotateHint 2.2s ease-in-out infinite}
+.rotatePhone:before{content:"";position:absolute;left:50%;bottom:6px;width:18px;height:4px;margin-left:-9px;border-radius:4px;background:#ffffffb3}
+.rotatePhone:after{content:"";position:absolute;left:50%;top:6px;width:14px;height:3px;margin-left:-7px;border-radius:3px;background:#ffffff73}
+@keyframes rotateHint{0%,18%{transform:rotate(0deg)}70%,100%{transform:rotate(-90deg)}}
+#rotateGate b{font-size:23px;letter-spacing:3px}
+#rotateGate p{font-size:14px;line-height:1.8;color:#d5ece4;margin:12px 0 22px;min-height:50px}
+#rotateGate button{border:0;border-radius:23px;padding:13px 34px;font:600 16px/1.2 "Microsoft YaHei",system-ui,sans-serif;cursor:pointer}
+#rotateGate #rotateStart{background:#ffda36;color:#173d38;box-shadow:0 8px 22px #00000038}
+#rotateGate #rotateStart:active{transform:scale(.97)}
+#rotateGate #rotateSkip{background:none;color:#bfe0d7;font-size:13px;font-weight:500;padding:12px 18px;margin-top:6px;text-decoration:underline;text-underline-offset:4px}
+@media(prefers-reduced-motion:reduce){.rotatePhone{animation:none;transform:rotate(-90deg)}}
 </style></head><body>
+<div id="rotateGate" role="dialog" aria-modal="true" aria-labelledby="rotateTitle" aria-describedby="rotateHint">
+<div class="rotateCard">
+<div class="rotatePhone" aria-hidden="true"></div>
+<b id="rotateTitle">请横屏游玩</b>
+<p id="rotateHint" aria-live="polite">把手机横过来，校园会铺满整个屏幕</p>
+<button id="rotateStart" type="button">横屏全屏开始</button>
+<button id="rotateSkip" type="button">仍然竖屏继续</button>
+</div>
+</div>
 <div id="tags"></div>
 <div id="seasons"></div>
 <section id="tools" aria-label="奶蛙操作屏">
@@ -1396,7 +1422,30 @@ $('go').onclick=()=>{walking=true;first=false;sync()};
 $('map').onclick=()=>fly(0);
 $('switch').onclick=()=>{if(!walking)return fly((selected+1)%views.length);first=!first;el=first?0:.13;sync()};
 $('info').onclick=()=>{$('about').showModal();keys={}};
-$('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{$('fullscreen').textContent='请按 F11'}};
+/* ===== 手机横屏：全屏 + 屏幕方向锁定（2026-12-27 添加） ===== */
+const rotateGate=$('rotateGate'),rotateHint=$('rotateHint'),rotateStart=$('rotateStart');
+const isCoarse=()=>matchMedia('(pointer: coarse)').matches;
+async function goFullscreen(){
+ if(document.fullscreenElement)return true;
+ if(!document.documentElement.requestFullscreen)return false;
+ try{await document.documentElement.requestFullscreen({navigationUI:'hide'});return true}catch{try{await document.documentElement.requestFullscreen();return true}catch{return false}}
+}
+async function lockLandscape(){
+ if(!isCoarse()||!screen.orientation||!screen.orientation.lock)return false;
+ try{await screen.orientation.lock('landscape');return true}catch{return false}
+}
+$('rotateStart').onclick=async()=>{
+ let full=false,locked=false;
+ try{full=await goFullscreen();if(full)locked=await lockLandscape()}catch{}
+ if(locked){rotateHint.textContent='已切换横屏，进入校园吧'}
+ else if(full){rotateHint.textContent='请把手机横过来；如果没反应，请打开手机的自动旋转';rotateStart.textContent='已全屏 · 请横放手机'}
+ else{rotateHint.textContent='请打开手机的自动旋转，再把手机横过来即可';rotateStart.textContent='请把手机横过来'}
+};
+$('rotateSkip').onclick=()=>{rotateGate.hidden=true};
+$('fullscreen').onclick=async()=>{
+ if(document.fullscreenElement){try{await document.exitFullscreen()}catch{}return}
+ try{await document.documentElement.requestFullscreen();if(isCoarse())await lockLandscape()}catch{$('fullscreen').textContent='请按 F11'}
+};
 document.onfullscreenchange=()=>$('fullscreen').textContent=document.fullscreenElement?'退出':'全屏';
 $('light').onclick=()=>{
  night=!night;dome.material.uniforms.dusk.value=Number(night);sun.position.copy(night?v3(-300,129,96):v3(208,312,162.5));sun.intensity=night?1.26:2.05;R.shadowMap.needsUpdate=true;for(let m of gymLights)m.color.setHex(night?0xff263d:0xad1826);$('light').textContent=night?'白天':'黄昏';
