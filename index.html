@@ -93,16 +93,19 @@ body:not(.walking) #tools,#tools:not(.flying) #higher,#tools:not(.flying) #lower
 #rotateGate #rotateStart:active{transform:scale(.97)}
 #rotateGate #rotateSkip{background:none;color:#bfe0d7;font-size:13px;font-weight:500;padding:12px 18px;margin-top:6px;text-decoration:underline;text-underline-offset:4px}
 @media(prefers-reduced-motion:reduce){.rotatePhone{animation:none;transform:rotate(-90deg)}}
+#rotateTip{display:none;position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:9998;max-width:calc(100vw - 20px);padding:10px 16px;border-radius:18px;background:#123d3bf2;color:#fffef5;font-size:12px;font-weight:600;line-height:1.5;text-align:center;box-shadow:0 6px 18px #00000038;pointer-events:none}
+@media(pointer:coarse) and (orientation:portrait){body.rotateTip #rotateTip{display:block}}
 </style></head><body>
 <div id="rotateGate" role="dialog" aria-modal="true" aria-labelledby="rotateTitle" aria-describedby="rotateHint">
 <div class="rotateCard">
 <div class="rotatePhone" aria-hidden="true"></div>
 <b id="rotateTitle">请横屏游玩</b>
 <p id="rotateHint" aria-live="polite">把手机横过来，校园会铺满整个屏幕</p>
-<button id="rotateStart" type="button">横屏全屏开始</button>
+<button id="rotateStart" type="button">横屏开始游玩</button>
 <button id="rotateSkip" type="button">仍然竖屏继续</button>
 </div>
 </div>
+<div id="rotateTip" role="status">请把手机横放；若画面没转，请开启手机的「自动旋转」</div>
 <div id="tags"></div>
 <div id="seasons"></div>
 <section id="tools" aria-label="奶蛙操作屏">
@@ -1434,14 +1437,28 @@ async function lockLandscape(){
  if(!isCoarse()||!screen.orientation||!screen.orientation.lock)return false;
  try{await screen.orientation.lock('landscape');return true}catch{return false}
 }
-$('rotateStart').onclick=async()=>{
- let full=false,locked=false;
- try{full=await goFullscreen();if(full)locked=await lockLandscape()}catch{}
- if(locked){rotateHint.textContent='已切换横屏，进入校园吧'}
- else if(full){rotateHint.textContent='请把手机横过来；如果没反应，请打开手机的自动旋转';rotateStart.textContent='已全屏 · 请横放手机'}
- else{rotateHint.textContent='请打开手机的自动旋转，再把手机横过来即可';rotateStart.textContent='请把手机横过来'}
+function withTimeout(p,ms){
+ return new Promise(resolve=>{
+  let done=false;
+  const finish=v=>{if(done)return;done=true;clearTimeout(timer);resolve(v)};
+  const timer=setTimeout(()=>finish(false),ms);
+  Promise.resolve(p).then(finish,()=>finish(false));
+ });
+}
+/* 关键：先立即进入游戏，再在后台尝试全屏/锁横屏。
+   微信等内置浏览器往往不支持或一直不返回全屏请求，这样也不会再卡在引导页。 */
+$('rotateStart').onclick=()=>{
+ rotateGate.hidden=true;
+ document.body.classList.add('rotateTip');
+ (async()=>{
+  let full=false,locked=false;
+  try{full=await withTimeout(goFullscreen(),1800);if(full)locked=await withTimeout(lockLandscape(),1500)}catch{}
+  if(locked||(!isCoarse()&&full))document.body.classList.remove('rotateTip');
+ })();
 };
-$('rotateSkip').onclick=()=>{rotateGate.hidden=true};
+$('rotateSkip').onclick=()=>{rotateGate.hidden=true;document.body.classList.remove('rotateTip')};
+addEventListener('orientationchange',()=>{if(innerWidth>innerHeight)document.body.classList.remove('rotateTip')});
+addEventListener('resize',()=>{if(innerWidth>innerHeight)document.body.classList.remove('rotateTip')});
 $('fullscreen').onclick=async()=>{
  if(document.fullscreenElement){try{await document.exitFullscreen()}catch{}return}
  try{await document.documentElement.requestFullscreen();if(isCoarse())await lockLandscape()}catch{$('fullscreen').textContent='请按 F11'}
