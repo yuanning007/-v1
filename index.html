@@ -2738,7 +2738,7 @@ function ensureAudioClips(){
  });
  return __audioClipsPromise
 }
-setTimeout(()=>{ensureAudioClips().catch(()=>{})},1800);
+ensureAudioClips().catch(()=>{});
 const tracks=['春 · 花信','夏 · 荷风','秋 · 金叶','冬 · 初雪'];
 const decoded=[],bus={};let ctx,playing,audioReady=false;
 const mixer=$('soundMixer'),audioButton=$('soundButton');
