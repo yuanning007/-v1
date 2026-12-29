@@ -122,6 +122,8 @@ if(window.__outerShell)document.documentElement.classList.add('outer-shell');
  addEventListener('resize',fit);
  addEventListener('orientationchange',function(){setTimeout(fit,80);setTimeout(fit,450)});
  frame.addEventListener('load',function(){shell.classList.add('ready')});
+ /* 首帧就绪由游戏内部直接通知，不等待后台音频/图库下载完成 */
+ addEventListener('message',function(e){if(e.source===frame.contentWindow&&e.data==='naiwa-ready')shell.classList.add('ready')});
  frame.src=location.href;
 })();
 </script>
@@ -7117,4 +7119,6 @@ const textPanel=new T.Mesh(new T.PlaneGeometry(13.98,2.52),new T.MeshBasicMateri
 textPanel.position.set(95.24,1.82,79);textPanel.rotation.y=-Math.PI/2;S.add(textPanel);mottoStone.attach(textPanel);stoneEntry.signs.push(textPanel);
 
 
-}</script></body></html>
+}
+try{if(window.parent!==window)window.parent.postMessage('naiwa-ready','*')}catch{}
+</script></body></html>
